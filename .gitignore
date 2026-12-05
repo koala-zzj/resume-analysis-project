@@ -8,6 +8,8 @@ data/*.sqlite3-*
 exports/*
 !exports/.gitkeep
 .pytest_cache/
+.pytest_tmp/
+pytest-of-*/
 .ruff_cache/
 .streamlit/
 *.egg-info/
