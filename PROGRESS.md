@@ -81,6 +81,21 @@ cd C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant
 {"status":"ok","offline":false,"llm_configured":true,...}
 ```
 
+## 版本管理
+
+已在项目内初始化 Git 仓库，当前检查点：
+
+```text
+7768fc7 chore: checkpoint working JobFit agent with offline tests
+```
+
+`.env`、`.venv/`、`exports/`、SQLite 数据库均在 `.gitignore` 中，密钥不会进入提交。
+
+```powershell
+git log --oneline
+git status --short
+```
+
 ## 已知限制
 
 - DeepSeek 账户余额不足（HTTP 402），与代码无关
