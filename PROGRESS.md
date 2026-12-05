@@ -1,0 +1,89 @@
+# 项目进度快照
+
+更新时间：2026-12-05 18:50（UTC+8）
+
+## 当前状态
+
+- 项目位置：`C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant`
+- 代码已完成并通过 **29 个离线测试**
+- 离线端到端演示已验证：匹配度 74/100、返工 1 轮、PDF 正常
+- 真实模型配置已生效：`offline=false`、`llm_configured=true`
+- **当前阻塞**：DeepSeek key 尾号 `c8ff` 的账户余额为 0，真实分析返回 HTTP 402 `Insufficient Balance`
+- API 服务当前运行在 http://127.0.0.1:8000（真实模式；分析请求会因余额失败）
+
+## 已完成
+
+| 模块 | 说明 |
+| --- | --- |
+| LangGraph 状态图 | Supervisor + 5 个 Worker，条件路由，最多 2 轮返工 |
+| 数据契约 | Pydantic v2：JD、简历、匹配、优化稿、质检、最终报告 |
+| LLM 客户端 | OpenAI 兼容、JSON Mode、结构校验修复循环、离线 ScriptedLLM |
+| 质检规则 | 关键词遗漏、编造数字、无量化、弱动词、ATS 格式 |
+| 工具 | PDF 解析、URL 抓取（SSRF 防护） |
+| 存储/导出 | SQLite、Markdown、中文 PDF（ReportLab） |
+| 接口/入口 | FastAPI、CLI、可选 Streamlit |
+| 测试 | 路由、规则、图执行、LLM HTTP 客户端、API、导出 |
+
+其他已完成项：
+
+- 根路径 `/` 307 跳转到 `/docs`
+- 失败任务不会卡在人工确认，自动 finalize
+- `.env` 支持 UTF-8 / GBK 编码（记事本保存也能读）
+- `scripts/set_key.py`：隐藏输入写入 key
+- `scripts/check_balance.py`：打印生效 key 指纹并查询余额
+- 示例文件：`samples/sample_jd.txt`、`samples/sample_resume.md`、`samples/sample_resume.pdf`
+- 示例报告：`exports/run_a1cac3b46273.md/.json/.pdf`
+
+## 真实模型阻塞的处理
+
+三选一：
+
+1. 给当前 DeepSeek 账号充值，确认余额到账；
+2. 在同一账号下重新创建 key，运行：
+   ```powershell
+   .\.venv\Scripts\python scripts\set_key.py
+   ```
+3. 换其他 OpenAI 兼容服务，修改 `.env`：
+   ```ini
+   LLM_API_KEY=...
+   LLM_BASE_URL=...
+   LLM_MODEL=...
+   OFFLINE=false
+   ```
+
+查当前 key 和余额：
+
+```powershell
+.\.venv\Scripts\python scripts\check_balance.py
+```
+
+## 继续开发时的命令
+
+```powershell
+cd C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant
+
+# 重启 API（真实模式）
+.\.venv\Scripts\python -m app.cli serve --host 127.0.0.1 --port 8000
+
+# 跑测试
+.\.venv\Scripts\python -m pytest
+
+# 命令行分析
+.\.venv\Scripts\python -m app.cli analyze --jd samples\sample_jd.txt --resume samples\sample_resume.pdf
+
+# 离线演示（不消耗额度）
+.\.venv\Scripts\python -m app.cli demo --offline
+```
+
+健康检查应为：
+
+```json
+{"status":"ok","offline":false,"llm_configured":true,...}
+```
+
+## 已知限制
+
+- DeepSeek 账户余额不足（HTTP 402），与代码无关
+- Streamlit UI 依赖未安装（`pip install -e ".[ui]"` 后可用）
+- 内存检查点只适合单进程；多实例需要换持久化 checkpointer
+- 网页抓取只做基础 SSRF 防护，生产环境应加 DNS 固定/出网代理

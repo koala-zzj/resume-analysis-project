@@ -1,0 +1,16 @@
+[
+  {
+    "id": "case-01",
+    "jd": "samples/sample_jd.txt",
+    "resume": "samples/sample_resume.md",
+    "gold_skills": ["Python", "FastAPI", "PostgreSQL", "Redis", "Docker"],
+    "human_score": 75
+  },
+  {
+    "id": "case-02",
+    "jd": "samples/sample_jd.txt",
+    "resume": "samples/sample_resume.md",
+    "gold_skills": ["Python", "FastAPI", "PostgreSQL", "Redis", "Kafka"],
+    "human_score": 68
+  }
+]
