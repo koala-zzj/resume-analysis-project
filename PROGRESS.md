@@ -1,15 +1,14 @@
 # 项目进度快照
 
-更新时间：2026-12-05 18:50（UTC+8）
+更新时间：2026-12-07 11:20（UTC+8）
 
 ## 当前状态
 
 - 项目位置：`C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant`
-- 代码已完成并通过 **29 个离线测试**
+- 代码已完成并通过 **30 个离线测试**
 - 离线端到端演示已验证：匹配度 74/100、返工 1 轮、PDF 正常
-- 真实模型配置已生效：`offline=false`、`llm_configured=true`
-- **当前阻塞**：DeepSeek key 尾号 `c8ff` 的账户余额为 0，真实分析返回 HTTP 402 `Insufficient Balance`
-- API 服务当前运行在 http://127.0.0.1:8000（真实模式；分析请求会因余额失败）
+- **真实模型闭环已打通**：DeepSeek 余额 ¥10，最近一次真实分析 `run_cb111ded3d57` 返回 67/100、返工 1 轮、质检通过、5 页 PDF
+- API 服务运行在 http://127.0.0.1:8000（真实模式，`offline=false`）
 
 ## 已完成
 
@@ -31,30 +30,30 @@
 - `.env` 支持 UTF-8 / GBK 编码（记事本保存也能读）
 - `scripts/set_key.py`：隐藏输入写入 key
 - `scripts/check_balance.py`：打印生效 key 指纹并查询余额
+- 技能列表跨 `matched/partial/missing` 去重，优先级 `missing > partial > matched`
 - 示例文件：`samples/sample_jd.txt`、`samples/sample_resume.md`、`samples/sample_resume.pdf`
-- 示例报告：`exports/run_a1cac3b46273.md/.json/.pdf`
+- 离线示例报告：`exports/run_a1cac3b46273.md/.json/.pdf`
+- 真实示例报告：`exports/run_cb111ded3d57.md/.pdf`、`exports/run_7c542044a829.md/.pdf`
 
-## 真实模型阻塞的处理
+## 真实模型与余额
 
-三选一：
-
-1. 给当前 DeepSeek 账号充值，确认余额到账；
-2. 在同一账号下重新创建 key，运行：
-   ```powershell
-   .\.venv\Scripts\python scripts\set_key.py
-   ```
-3. 换其他 OpenAI 兼容服务，修改 `.env`：
-   ```ini
-   LLM_API_KEY=...
-   LLM_BASE_URL=...
-   LLM_MODEL=...
-   OFFLINE=false
-   ```
-
-查当前 key 和余额：
+当前 key 尾号 `c8ff`，DeepSeek 余额 ¥10，真实调用正常。更换 key / 服务商时：
 
 ```powershell
+# 覆盖 .env 里的 key（隐藏输入）
+.\.venv\Scripts\python scripts\set_key.py
+
+# 查看生效 key（只显示指纹）和余额
 .\.venv\Scripts\python scripts\check_balance.py
+```
+
+换其他 OpenAI 兼容服务时改 `.env`：
+
+```ini
+LLM_API_KEY=...
+LLM_BASE_URL=...
+LLM_MODEL=...
+OFFLINE=false
 ```
 
 ## 继续开发时的命令
@@ -83,11 +82,7 @@ cd C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant
 
 ## 版本管理
 
-已在项目内初始化 Git 仓库，当前检查点：
-
-```text
-7768fc7 chore: checkpoint working JobFit agent with offline tests
-```
+已在项目内初始化 Git 仓库，检查点用 `git log --oneline` 查看。
 
 `.env`、`.venv/`、`exports/`、SQLite 数据库均在 `.gitignore` 中，密钥不会进入提交。
 
@@ -98,7 +93,8 @@ git status --short
 
 ## 已知限制
 
-- DeepSeek 账户余额不足（HTTP 402），与代码无关
+- 真实分析单次约 45-60 秒，会消耗 DeepSeek 额度（每次约 5 次结构化调用）
+- 质检仍会有少量噪声：可能出现“一致，无矛盾”这类非问题告警，以及弱动词/无量化提示
 - Streamlit UI 依赖未安装（`pip install -e ".[ui]"` 后可用）
 - 内存检查点只适合单进程；多实例需要换持久化 checkpointer
 - 网页抓取只做基础 SSRF 防护，生产环境应加 DNS 固定/出网代理

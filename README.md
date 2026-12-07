@@ -81,7 +81,7 @@ job-assistant/
 │   ├── tools/web.py             # JD 网页抓取（含 SSRF 防护）
 │   ├── storage/sqlite.py        # 运行历史
 │   └── export/                  # Markdown / ReportLab PDF
-├── tests/                       # 29 个离线测试，无需 API key
+├── tests/                       # 30 个离线测试，无需 API key
 ├── samples/                     # 示例 JD / 简历
 ├── scripts/                     # 生成示例 PDF、批量评测
 ├── streamlit_app.py             # 可选 Web UI
@@ -282,5 +282,5 @@ LLM 只给四个子分（40/30/20/10），总分在 `MatchResult` 的 validator 
 > - 用 Pydantic 约束各 Agent 结构化输出，设计 JSON Mode + 校验修复循环，兼容 DeepSeek/通义等 OpenAI 协议网关
 > - 质检采用规则引擎 + LLM 混合：数字白名单拦截编造指标，关键词覆盖检查拦截证据遗漏，返工率与匹配准确率可量化
 > - 工程化：FastAPI + SQLite 运行历史、ReportLab 中文 PDF 导出、SSRF 防护的 JD 抓取、Human-in-the-loop 确认节点、离线固定响应测试
-> - 29 个无需 API key 的测试覆盖路由、规则、图执行、LLM 客户端、API 与导出
+> - 30 个无需 API key 的测试覆盖路由、规则、图执行、LLM 客户端、API 与导出
 > - 技术栈：Python、LangGraph、Pydantic、FastAPI、SQLite、ReportLab、DeepSeek API

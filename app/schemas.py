@@ -7,6 +7,7 @@ Keeping one definition for both removes a whole class of drift bugs.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -118,6 +119,50 @@ class MatchResult(Contract):
         if total > 0:
             self.match_score = total
         return self
+
+    @model_validator(mode="after")
+    def _dedupe_skills(self) -> "MatchResult":
+        """The same skill often appears in two lists; keep the more conservative one.
+
+        LLMs like to put "Docker" in both matched and partial, or put a skill in
+        missing while also claiming it matched. Priority: missing > partial > matched.
+        Parenthetical evidence (``Docker（仅容器化）``) is ignored for comparison.
+        """
+        matched = _dedupe_skill_list(self.matched_skills)
+        partial = _dedupe_skill_list(self.partial_skills)
+        missing = _dedupe_skill_list(self.missing_skills)
+        missing_keys = {_skill_key(item) for item in missing}
+        partial_keys = {_skill_key(item) for item in partial}
+
+        self.matched_skills = [
+            item
+            for item in matched
+            if _skill_key(item) not in missing_keys
+            and _skill_key(item) not in partial_keys
+        ]
+        self.partial_skills = [
+            item for item in partial if _skill_key(item) not in missing_keys
+        ]
+        self.missing_skills = missing
+        return self
+
+
+def _skill_key(value: str) -> str:
+    """Normalise a skill for cross-list comparison, not for display."""
+    text = re.sub(r"[（(][^）)]*[）)]", "", value)
+    return re.sub(r"[\s·•,，/]+", "", text).strip().lower()
+
+
+def _dedupe_skill_list(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in items:
+        name = item.strip()
+        key = _skill_key(name)
+        if key and key not in seen:
+            seen.add(key)
+            result.append(name)
+    return result
 
 
 # --------------------------------------------------------------------------- #

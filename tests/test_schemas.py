@@ -57,3 +57,18 @@ def test_final_report_roundtrip():
     )
     assert FinalReport.model_validate(report.to_dict()).run_id == "run_1"
     assert report.match_score == 0
+
+
+def test_match_result_dedupes_skills_across_lists():
+    match = MatchResult.model_validate(
+        {
+            "matched_skills": ["Docker", "Python", "python", "微服务架构"],
+            "partial_skills": ["Docker（仅容器化）", "微服务架构"],
+            "missing_skills": ["Kafka", "Kafka"],
+        }
+    )
+
+    # matched loses anything also present in partial/missing, and "python" is a dup
+    assert match.matched_skills == ["Python"]
+    assert match.partial_skills == ["Docker（仅容器化）", "微服务架构"]
+    assert match.missing_skills == ["Kafka"]
