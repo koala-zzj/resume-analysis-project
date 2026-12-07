@@ -1,0 +1,19 @@
+services:
+  demo:
+    build: .
+    image: jobfit-demo:latest
+    ports:
+      - "8080:8000"
+    environment:
+      OFFLINE: "true"
+      DEMO_RATE_LIMIT: "20"
+      MAX_REQUEST_BYTES: "15728640"
+      CORS_ORIGINS: "*"
+    volumes:
+      - demo-data:/app/data
+      - demo-exports:/app/exports
+    restart: unless-stopped
+
+volumes:
+  demo-data:
+  demo-exports:

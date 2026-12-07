@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS runs (
     status     TEXT NOT NULL,
     job_title  TEXT,
     score      INTEGER,
+    owner      TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     payload    TEXT NOT NULL
@@ -38,6 +39,18 @@ class SQLiteRunStore:
         with self._session() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(_SCHEMA)
+            columns = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+            }
+            if "owner" not in columns:
+                # Migration for databases created before access codes existed.
+                conn.execute(
+                    "ALTER TABLE runs ADD COLUMN owner TEXT NOT NULL DEFAULT ''"
+                )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_runs_owner ON runs(owner, created_at DESC)"
+            )
 
     @contextmanager
     def _session(self) -> Iterator[sqlite3.Connection]:
@@ -61,16 +74,18 @@ class SQLiteRunStore:
             score = match.get("match_score")
         now = _utc_now()
         created_at = str(record.get("created_at") or now)
+        owner = str(record.get("owner") or "")
 
         with self._session() as conn:
             conn.execute(
                 """
-                INSERT INTO runs (run_id, status, job_title, score, created_at, updated_at, payload)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO runs (run_id, status, job_title, score, owner, created_at, updated_at, payload)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(run_id) DO UPDATE SET
                     status = excluded.status,
                     job_title = excluded.job_title,
                     score = excluded.score,
+                    owner = excluded.owner,
                     updated_at = excluded.updated_at,
                     payload = excluded.payload
                 """,
@@ -79,6 +94,7 @@ class SQLiteRunStore:
                     status,
                     job_title,
                     int(score) if isinstance(score, (int, float)) else None,
+                    owner,
                     created_at,
                     now,
                     json.dumps(payload, ensure_ascii=False, default=str),
@@ -91,6 +107,7 @@ class SQLiteRunStore:
             "status": row["status"],
             "job_title": row["job_title"],
             "score": row["score"],
+            "owner": row["owner"] if "owner" in row.keys() else "",
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
             "payload": json.loads(row["payload"]),
@@ -101,14 +118,26 @@ class SQLiteRunStore:
             row = conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
         return self._row_to_record(row) if row else None
 
-    def list_runs(self, limit: int = 20) -> list[dict]:
+    def list_runs(self, limit: int = 20, owner: str | None = None) -> list[dict]:
         limit = max(1, min(int(limit), 100))
+        query = "SELECT * FROM runs"
+        params: list[object] = []
+        if owner is not None:
+            query += " WHERE owner = ?"
+            params.append(owner)
+        query += " ORDER BY created_at DESC LIMIT ?"
+        params.append(limit)
         with self._session() as conn:
-            rows = conn.execute(
-                "SELECT * FROM runs ORDER BY created_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+            rows = conn.execute(query, params).fetchall()
         return [self._row_to_record(row) for row in rows]
+
+    def count_runs(self, owner: str, since: str) -> int:
+        with self._session() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS total FROM runs WHERE owner = ? AND created_at >= ?",
+                (owner, since),
+            ).fetchone()
+        return int(row["total"]) if row else 0
 
     def close(self) -> None:
         # Connections are per-operation; nothing to release.

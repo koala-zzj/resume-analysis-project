@@ -37,6 +37,7 @@ class AnalyzeRequest:
     resume_text: str = ""
     resume_pdf: bytes | None = None
     run_id: str | None = None
+    owner: str = ""
 
 
 @dataclass(slots=True)
@@ -168,14 +169,17 @@ class JobAssistantService:
             trace=trace,
         )
 
-    def _persist(self, analysis: AnalysisResult) -> None:
+    def _persist(self, analysis: AnalysisResult, owner: str | None = None) -> None:
         existing = self.store.get(analysis.run_id)
+        if owner is None:
+            owner = str((existing or {}).get("owner") or "")
         self.store.save(
             {
                 "run_id": analysis.run_id,
                 "status": analysis.status,
                 "job_title": analysis.report.job_title if analysis.report else "",
                 "score": analysis.report.match_score if analysis.report else 0,
+                "owner": owner,
                 "created_at": os_created_at(existing),
                 "payload": analysis.to_dict(),
             }
@@ -201,11 +205,14 @@ class JobAssistantService:
             result = self.graph.invoke(None, self._config(run_id)) or result
 
         analysis = self._assemble(run_id, result)
-        self._persist(analysis)
+        self._persist(analysis, owner=request.owner)
         return analysis
 
-    def approve(self, run_id: str) -> AnalysisResult:
+    def approve(self, run_id: str, owner: str | None = None) -> AnalysisResult:
         """Resume an interrupted run after human approval."""
+        record = self.store.get(run_id)
+        if owner is not None and record is not None and record.get("owner") != owner:
+            raise KeyError(f"找不到运行 {run_id}")
         try:
             snapshot = self.graph.get_state(self._config(run_id))
         except Exception as exc:  # pragma: no cover
@@ -215,19 +222,22 @@ class JobAssistantService:
             raise KeyError(f"找不到运行 {run_id}")
 
         if not snapshot.next:
-            record = self.store.get(run_id)
             if record:
                 return self._result_from_record(record)
             raise ValueError(f"运行 {run_id} 不在等待确认状态")
 
         result = self.graph.invoke(None, self._config(run_id)) or dict(snapshot.values)
         analysis = self._assemble(run_id, result)
-        self._persist(analysis)
+        self._persist(
+            analysis, owner=str((record or {}).get("owner") or (owner or ""))
+        )
         return analysis
 
-    def get_run(self, run_id: str) -> dict[str, Any] | None:
+    def get_run(self, run_id: str, owner: str | None = None) -> dict[str, Any] | None:
         record = self.store.get(run_id)
         if not record:
+            return None
+        if owner is not None and record.get("owner") != owner:
             return None
         payload = record.get("payload") or {}
         report = payload.get("report")
@@ -237,11 +247,24 @@ class JobAssistantService:
             payload["markdown"] = report_to_markdown(FinalReport.model_validate(report))
         return record
 
-    def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
-        return self.store.list_runs(limit)
+    def list_runs(
+        self, limit: int = 20, owner: str | None = None
+    ) -> list[dict[str, Any]]:
+        return self.store.list_runs(limit, owner=owner)
 
-    def export_markdown(self, run_id: str) -> str:
-        record = self.store.get(run_id)
+    def count_runs_today(self, owner: str) -> int:
+        start = datetime.now(timezone.utc).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        return self.store.count_runs(owner, start.isoformat(timespec="seconds"))
+
+    def remaining_quota(self, owner: str) -> int | None:
+        if not self.settings.require_access_code:
+            return None
+        return max(0, self.settings.daily_quota - self.count_runs_today(owner))
+
+    def export_markdown(self, run_id: str, owner: str | None = None) -> str:
+        record = self.get_run(run_id, owner=owner)
         if not record:
             raise KeyError(f"找不到运行 {run_id}")
         payload = record.get("payload") or {}
@@ -254,8 +277,8 @@ class JobAssistantService:
             return str(payload["markdown"])
         raise ValueError("该运行没有可导出的报告")
 
-    def export_pdf(self, run_id: str) -> bytes:
-        record = self.store.get(run_id)
+    def export_pdf(self, run_id: str, owner: str | None = None) -> bytes:
+        record = self.get_run(run_id, owner=owner)
         if not record:
             raise KeyError(f"找不到运行 {run_id}")
         report = (record.get("payload") or {}).get("report")

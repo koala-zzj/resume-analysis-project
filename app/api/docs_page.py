@@ -42,6 +42,10 @@ _TEMPLATE = """<!doctype html>
     padding: 4px 10px; border-radius: 999px; font-size: 12.5px;
   }
   main { padding: 24px 0 40px; }
+  .auth-card { margin-bottom: 18px; }
+  .auth-row { display: flex; gap: 10px; }
+  .auth-row input { flex: 1; margin-top: 0; }
+  .auth-row button { white-space: nowrap; }
   .grid { display: grid; grid-template-columns: 1.35fr .65fr; gap: 18px; align-items: start; }
   .card {
     background: var(--card); border: 1px solid var(--line); border-radius: 14px;
@@ -116,6 +120,16 @@ _TEMPLATE = """<!doctype html>
 </header>
 
 <main class="wrap">
+  <section class="card auth-card" id="auth-card" hidden>
+    <h2>访问码</h2>
+    <p class="muted">真实分析需要邀请码；每个访问码每天有额度。</p>
+    <div class="auth-row">
+      <input id="access-code" type="password" placeholder="输入访问码" autocomplete="off">
+      <button id="save-code" type="button">保存</button>
+    </div>
+    <p id="auth-msg" class="muted"></p>
+  </section>
+
   <div class="grid">
     <section class="card">
       <h2>快速分析</h2>
@@ -196,6 +210,56 @@ _TEMPLATE = """<!doctype html>
   };
   const $ = (id) => document.getElementById(id);
   let currentRunId = "";
+  let accessCode = localStorage.getItem("jobfit_access_code") || "";
+  let authRequired = false;
+
+  function authHeaders() {
+    return accessCode ? { "X-Access-Code": accessCode } : {};
+  }
+
+  async function loadAuth() {
+    try {
+      const response = await fetch(API + "/auth/status", { headers: authHeaders() });
+      const status = await response.json();
+      authRequired = Boolean(status.auth_required);
+      $("auth-card").hidden = !authRequired;
+      if (!authRequired) {
+        return;
+      }
+      $("access-code").value = accessCode;
+      $("auth-msg").textContent = status.valid
+        ? "访问码有效，今日剩余 " + status.remaining + " 次"
+        : "请输入访问码后开始分析";
+    } catch (error) {
+      // The demo does not require a code; leave the card hidden on failure.
+    }
+  }
+
+  $("save-code").addEventListener("click", async () => {
+    const code = $("access-code").value.trim();
+    if (!code) {
+      $("auth-msg").textContent = "请输入访问码";
+      return;
+    }
+    try {
+      const response = await fetch(API + "/auth/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code })
+      });
+      const status = await response.json();
+      if (!response.ok) {
+        throw new Error(status.detail || "访问码无效");
+      }
+      accessCode = code;
+      localStorage.setItem("jobfit_access_code", code);
+      $("auth-msg").textContent = status.auth_required
+        ? "访问码有效，今日剩余 " + status.remaining + " 次"
+        : "当前为公开演示模式，无需访问码";
+    } catch (error) {
+      $("auth-msg").textContent = error.message;
+    }
+  });
 
   async function loadHealth() {
     try {
@@ -211,8 +275,37 @@ _TEMPLATE = """<!doctype html>
   }
 
   function resultLink(runId, fmt, label) {
-    return '<a href="' + API + "/runs/" + encodeURIComponent(runId) +
-      "/export?fmt=" + fmt + '" target="_blank" rel="noopener">' + label + "</a>";
+    return '<a href="#" data-run="' + encodeURIComponent(runId) +
+      '" data-fmt="' + fmt + '">' + label + "</a>";
+  }
+
+  function bindDownloads() {
+    document.querySelectorAll("#result-links a[data-run]").forEach((link) => {
+      link.addEventListener("click", async (event) => {
+        event.preventDefault();
+        try {
+          const response = await fetch(
+            API + "/runs/" + link.dataset.run + "/export?fmt=" + link.dataset.fmt,
+            { headers: authHeaders() }
+          );
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            throw new Error(body.detail || "下载失败");
+          }
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = link.dataset.run + "." + link.dataset.fmt;
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          URL.revokeObjectURL(url);
+        } catch (error) {
+          renderError(error.message);
+        }
+      });
+    });
   }
 
   function render(data) {
@@ -229,6 +322,10 @@ _TEMPLATE = """<!doctype html>
     $("result-links").innerHTML = data.run_id
       ? resultLink(data.run_id, "pdf", "下载 PDF 报告") + resultLink(data.run_id, "md", "查看 Markdown")
       : "";
+    bindDownloads();
+    if (authRequired) {
+      loadAuth();
+    }
     const errors = data.errors || report.errors || [];
     $("result-errors").hidden = errors.length === 0;
     $("result-errors").textContent = errors.join("\\n");
@@ -260,9 +357,16 @@ _TEMPLATE = """<!doctype html>
     button.disabled = true;
     button.textContent = "分析中…";
     try {
-      const response = await fetch(API + "/analyze", { method: "POST", body: data });
+      const response = await fetch(API + "/analyze", {
+        method: "POST",
+        headers: authHeaders(),
+        body: data
+      });
       const body = await response.json();
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          $("auth-card").hidden = false;
+        }
         throw new Error(body.detail || "请求失败，请检查输入");
       }
       currentRunId = body.run_id || "";
@@ -282,7 +386,8 @@ _TEMPLATE = """<!doctype html>
     button.textContent = "继续中…";
     try {
       const response = await fetch(API + "/runs/" + encodeURIComponent(currentRunId) + "/approve", {
-        method: "POST"
+        method: "POST",
+        headers: authHeaders()
       });
       const body = await response.json();
       if (!response.ok) {
@@ -297,6 +402,7 @@ _TEMPLATE = """<!doctype html>
     }
   });
 
+  loadAuth();
   loadHealth();
 </script>
 </body>

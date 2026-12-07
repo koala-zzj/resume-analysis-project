@@ -81,7 +81,7 @@ job-assistant/
 │   ├── tools/web.py             # JD 网页抓取（含 SSRF 防护）
 │   ├── storage/sqlite.py        # 运行历史
 │   └── export/                  # Markdown / ReportLab PDF
-├── tests/                       # 38 个离线测试，无需 API key
+├── tests/                       # 41 个离线测试，无需 API key
 ├── samples/                     # 示例 JD / 简历
 ├── scripts/                     # 生成示例 PDF、批量评测
 ├── streamlit_app.py             # 可选 Web UI
@@ -224,7 +224,11 @@ LLM 只给四个子分（40/30/20/10），总分在 `MatchResult` 的 validator 
 | `OFFLINE` | false | 使用固定响应，无需 key |
 | `DATABASE_PATH` | `data/runs.sqlite3` | |
 | `EXPORT_DIR` | `exports` | |
-| `CORS_ORIGINS` | `*` | 逗号分隔 |
+| `ACCESS_CODES` | 空 | 逗号分隔的邀请码；为空表示不启用鉴权 |
+| `DAILY_QUOTA` | 5 | 每个访问码每天的运行次数 |
+| `DEMO_RATE_LIMIT` | 0 | 离线演示每 IP 每小时请求数；0 表示关闭 |
+| `MAX_REQUEST_BYTES` | 15 MB | 请求体大小上限 |
+| `CORS_ORIGINS` | `*` | 逗号分隔，生产环境应收紧 |
 
 ---
 
@@ -287,5 +291,45 @@ LLM 只给四个子分（40/30/20/10），总分在 `MatchResult` 的 validator 
 > - 用 Pydantic 约束各 Agent 结构化输出，设计 JSON Mode + 校验修复循环，兼容 DeepSeek/通义等 OpenAI 协议网关
 > - 质检采用规则引擎 + LLM 混合：数字白名单拦截编造指标，关键词覆盖检查拦截证据遗漏，返工率与匹配准确率可量化
 > - 工程化：FastAPI + SQLite 运行历史、ReportLab 中文 PDF 导出、SSRF 防护的 JD 抓取、Human-in-the-loop 确认节点、离线固定响应测试
-> - 38 个无需 API key 的测试覆盖路由、规则、图执行、LLM 客户端、API 与导出
+> - 41 个无需 API key 的测试覆盖路由、规则、图执行、LLM 客户端、API 与导出
 > - 技术栈：Python、LangGraph、Pydantic、FastAPI、SQLite、ReportLab、DeepSeek API
+
+---
+
+## 11. 开源与公开部署
+
+代码以 MIT 协议开源，见 [LICENSE](LICENSE) 与 [SECURITY.md](SECURITY.md)。
+
+### 11.1 公开演示（OFFLINE=true，无密钥）
+
+本地一条命令：
+
+```powershell
+docker compose -f docker-compose.demo.yml up --build
+# http://127.0.0.1:8080
+```
+
+云端：仓库推到 GitHub 后，在 Render 用 `render.yaml` 创建 Blueprint。演示实例只设置
+`OFFLINE=true`、`DEMO_RATE_LIMIT`，**不要配置 LLM_API_KEY**。Render 免费实例没有持久磁盘，
+运行历史会在重启后丢失；演示数据本身就是示例，可以接受。
+
+### 11.2 真实分析（邀请码 + 每日配额）
+
+```ini
+OFFLINE=false
+LLM_API_KEY=sk-...
+ACCESS_CODES=随机长码1,随机长码2
+DAILY_QUOTA=5
+CORS_ORIGINS=https://your-domain.example
+```
+
+页面会自动出现“访问码”输入框；每个码每天最多 N 次，运行记录按码隔离。对外开放前仍需
+HTTPS、反向代理、隐私政策和数据删除机制。
+
+### 11.3 开源前检查
+
+- [x] `LICENSE` 已添加（MIT）
+- [x] `.env`、`data/`、`exports/` 未提交
+- [x] 示例数据为虚构
+- [ ] 密钥已轮换（如果曾出现在截图/日志）
+- [x] CI 配置已添加（`.github/workflows/ci.yml`）

@@ -90,6 +90,12 @@ class Settings:
     export_dir: Path = DEFAULT_EXPORT_DIR
     max_pdf_bytes: int = 10 * 1024 * 1024
     max_url_bytes: int = 3 * 1024 * 1024
+    max_request_bytes: int = 15 * 1024 * 1024
+
+    # Public deployment controls
+    access_codes: tuple[str, ...] = ()
+    daily_quota: int = 5
+    demo_rate_limit: int = 0
 
     log_level: str = "INFO"
 
@@ -110,12 +116,25 @@ class Settings:
             export_dir=Path(_env("EXPORT_DIR", str(DEFAULT_EXPORT_DIR))),
             max_pdf_bytes=_env_int("MAX_PDF_BYTES", 10 * 1024 * 1024),
             max_url_bytes=_env_int("MAX_URL_BYTES", 3 * 1024 * 1024),
+            max_request_bytes=_env_int("MAX_REQUEST_BYTES", 15 * 1024 * 1024),
+            access_codes=tuple(
+                code.strip()
+                for code in _env("ACCESS_CODES").split(",")
+                if code.strip()
+            ),
+            daily_quota=_env_int("DAILY_QUOTA", 5),
+            demo_rate_limit=_env_int("DEMO_RATE_LIMIT", 0),
             log_level=_env("LOG_LEVEL", "INFO").upper(),
         )
 
     @property
     def has_llm_credentials(self) -> bool:
         return bool(self.llm_api_key)
+
+    @property
+    def require_access_code(self) -> bool:
+        """Real deployments set ACCESS_CODES; the offline demo stays open."""
+        return bool(self.access_codes)
 
     def ensure_dirs(self) -> None:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)

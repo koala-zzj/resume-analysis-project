@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: jobfit-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: OFFLINE
+        value: "true"
+      - key: DEMO_RATE_LIMIT
+        value: "20"
+      - key: MAX_REQUEST_BYTES
+        value: "15728640"
