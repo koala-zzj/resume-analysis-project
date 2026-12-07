@@ -1,11 +1,11 @@
 # 项目进度快照
 
-更新时间：2026-12-07 11:20（UTC+8）
+更新时间：2026-12-07 11:40（UTC+8）
 
 ## 当前状态
 
 - 项目位置：`C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant`
-- 代码已完成并通过 **30 个离线测试**
+- 代码已完成并通过 **35 个离线测试**
 - 离线端到端演示已验证：匹配度 74/100、返工 1 轮、PDF 正常
 - **真实模型闭环已打通**：DeepSeek 余额 ¥10，最近一次真实分析 `run_cb111ded3d57` 返回 67/100、返工 1 轮、质检通过、5 页 PDF
 - API 服务运行在 http://127.0.0.1:8000（真实模式，`offline=false`）
@@ -31,6 +31,8 @@
 - `scripts/set_key.py`：隐藏输入写入 key
 - `scripts/check_balance.py`：打印生效 key 指纹并查询余额
 - 技能列表跨 `matched/partial/missing` 去重，优先级 `missing > partial > matched`
+- 报告状态、质检类别、严重度、面试提纲字段全部中文；技术专有名词保留
+- 导出/详情接口按当前渲染器重渲染历史运行，旧报告也能用上中文标签
 - 示例文件：`samples/sample_jd.txt`、`samples/sample_resume.md`、`samples/sample_resume.pdf`
 - 离线示例报告：`exports/run_a1cac3b46273.md/.json/.pdf`
 - 真实示例报告：`exports/run_cb111ded3d57.md/.pdf`、`exports/run_7c542044a829.md/.pdf`

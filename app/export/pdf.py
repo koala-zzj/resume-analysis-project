@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import os
+from datetime import timedelta, timezone
 from functools import lru_cache
 from xml.sax.saxutils import escape
 
@@ -20,8 +21,14 @@ from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from ..labels import (
+    STATUS_LABELS,
+    category_label,
+    humanize,
+    severity_label,
+    verdict_label,
+)
 from ..schemas import FinalReport
-from .markdown import STATUS_LABEL
 
 FONT_CANDIDATES: list[tuple[str, int | None]] = [
     (r"C:\Windows\Fonts\msyh.ttc", 0),
@@ -155,10 +162,11 @@ def report_to_pdf_bytes(report: FinalReport) -> bytes:
 
     story: list[object] = []
     title = report.job_title or "目标岗位"
+    generated = report.generated_at.astimezone(timezone(timedelta(hours=8)))
     story.append(_p(f"求职分析报告 · {title}", styles["title"]))
     meta = (
-        f"生成时间：{report.generated_at:%Y-%m-%d %H:%M UTC}　｜　运行 ID：{report.run_id}　｜　"
-        f"状态：{STATUS_LABEL.get(report.status, report.status)}　｜　返工：{report.revision_count} 次"
+        f"生成时间：{generated:%Y-%m-%d %H:%M} 北京时间　｜　运行编号：{report.run_id}　｜　"
+        f"状态：{STATUS_LABELS.get(report.status, report.status)}　｜　返工：{report.revision_count} 次"
     )
     if report.company:
         meta += f"　｜　目标公司：{report.company}"
@@ -192,18 +200,33 @@ def report_to_pdf_bytes(report: FinalReport) -> bytes:
         )
         story.append(Spacer(1, 5))
         if match.matched_skills:
-            story.append(_p(f"已匹配技能：{'、'.join(match.matched_skills)}", styles["body"]))
+            story.append(
+                _p(
+                    f"已匹配技能：{'、'.join(humanize(item) for item in match.matched_skills)}",
+                    styles["body"],
+                )
+            )
         if match.partial_skills:
-            story.append(_p(f"部分匹配：{'、'.join(match.partial_skills)}", styles["body"]))
+            story.append(
+                _p(
+                    f"部分匹配：{'、'.join(humanize(item) for item in match.partial_skills)}",
+                    styles["body"],
+                )
+            )
         if match.missing_skills:
-            story.append(_p(f"缺失技能：{'、'.join(match.missing_skills)}", styles["body"]))
+            story.append(
+                _p(
+                    f"缺失技能：{'、'.join(humanize(item) for item in match.missing_skills)}",
+                    styles["body"],
+                )
+            )
         if match.gap_analysis:
             story.append(Spacer(1, 3))
-            story.append(_p(f"差距分析：{match.gap_analysis}", styles["body"]))
+            story.append(_p(f"差距分析：{humanize(match.gap_analysis)}", styles["body"]))
         if match.recommendations:
             story.append(_p("提升建议：", styles["body"]))
             for item in match.recommendations:
-                story.append(_p(f"• {item}", styles["body"]))
+                story.append(_p(f"• {humanize(item)}", styles["body"]))
     else:
         story.append(_p("匹配结果缺失。", styles["body"]))
 
@@ -215,13 +238,13 @@ def report_to_pdf_bytes(report: FinalReport) -> bytes:
             story.append(_p("个人简介", styles["h2"]))
             story.append(_p(optimized.summary, styles["body"]))
         if optimized.optimized_bullets:
-            story.append(_p("Bullet 改写", styles["h2"]))
+            story.append(_p("经历描述改写", styles["h2"]))
             for index, bullet in enumerate(optimized.optimized_bullets, start=1):
                 story.append(_p(f"{index}. {bullet.optimized}", styles["body"]))
                 if bullet.source:
                     story.append(_p(f"　　原始：{bullet.source}", styles["meta"]))
                 if bullet.rationale:
-                    story.append(_p(f"　　理由：{bullet.rationale}", styles["meta"]))
+                    story.append(_p(f"　　理由：{humanize(bullet.rationale)}", styles["meta"]))
                 story.append(Spacer(1, 3))
         if optimized.cover_letter:
             story.append(_p("求职信", styles["h2"]))
@@ -231,37 +254,43 @@ def report_to_pdf_bytes(report: FinalReport) -> bytes:
 
     # interview
     if report.optimized and report.optimized.interview_questions:
-        story.append(_p("三、面试准备（STAR 提纲）", styles["h1"]))
+        story.append(_p("三、面试准备（回答提纲）", styles["h1"]))
         for index, question in enumerate(report.optimized.interview_questions, start=1):
             story.append(_p(f"{index}. {question.question}", styles["h2"]))
             star = question.star
             for label, value in (
-                ("S 背景", star.situation),
-                ("T 任务", star.task),
-                ("A 行动", star.action),
-                ("R 结果", star.result),
+                ("情境", star.situation),
+                ("任务", star.task),
+                ("行动", star.action),
+                ("结果", star.result),
             ):
                 story.append(_p(f"{label}：{value or '—'}", styles["body"]))
             if question.tips:
-                story.append(_p(f"提示：{'；'.join(question.tips)}", styles["meta"]))
+                story.append(
+                    _p(
+                        f"提示：{'；'.join(humanize(tip) for tip in question.tips)}",
+                        styles["meta"],
+                    )
+                )
             story.append(Spacer(1, 4))
 
     # review
     story.append(_p("四、质检意见", styles["h1"]))
     if report.review:
         review = report.review
-        verdict = "通过" if review.verdict == "pass" else "需返工"
-        story.append(_p(f"结论：{verdict}（{review.score} 分）", styles["body"]))
+        story.append(
+            _p(f"结论：{verdict_label(review.verdict)}（{review.score} 分）", styles["body"])
+        )
         if review.summary:
-            story.append(_p(review.summary, styles["body"]))
+            story.append(_p(humanize(review.summary), styles["body"]))
         if review.issues:
             rows: list[list[object]] = [["级别", "类别", "问题", "建议"]]
             rows.extend(
                 [
-                    "阻塞" if issue.severity == "blocker" else "提示",
-                    issue.category,
-                    issue.detail,
-                    issue.suggestion,
+                    severity_label(issue.severity),
+                    category_label(issue.category),
+                    humanize(issue.detail),
+                    humanize(issue.suggestion),
                 ]
                 for issue in review.issues
             )

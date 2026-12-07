@@ -226,7 +226,16 @@ class JobAssistantService:
         return analysis
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
-        return self.store.get(run_id)
+        record = self.store.get(run_id)
+        if not record:
+            return None
+        payload = record.get("payload") or {}
+        report = payload.get("report")
+        if report:
+            # Keep detail views consistent with the current renderer instead of
+            # showing markdown produced by an older version.
+            payload["markdown"] = report_to_markdown(FinalReport.model_validate(report))
+        return record
 
     def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
         return self.store.list_runs(limit)
@@ -236,12 +245,14 @@ class JobAssistantService:
         if not record:
             raise KeyError(f"找不到运行 {run_id}")
         payload = record.get("payload") or {}
+        report = payload.get("report")
+        if report:
+            # Re-render instead of returning the stored markdown so label and
+            # formatting fixes apply to runs produced by older versions.
+            return report_to_markdown(FinalReport.model_validate(report))
         if payload.get("markdown"):
             return str(payload["markdown"])
-        report = payload.get("report")
-        if not report:
-            raise ValueError("该运行没有可导出的报告")
-        return report_to_markdown(FinalReport.model_validate(report))
+        raise ValueError("该运行没有可导出的报告")
 
     def export_pdf(self, run_id: str) -> bytes:
         record = self.store.get(run_id)
@@ -256,11 +267,16 @@ class JobAssistantService:
     def _result_from_record(self, record: dict[str, Any]) -> AnalysisResult:
         payload = record.get("payload") or {}
         report = payload.get("report")
+        report_obj = FinalReport.model_validate(report) if report else None
         return AnalysisResult(
             run_id=record["run_id"],
             status=record.get("status", "unknown"),
-            report=FinalReport.model_validate(report) if report else None,
-            markdown=str(payload.get("markdown") or ""),
+            report=report_obj,
+            markdown=(
+                report_to_markdown(report_obj)
+                if report_obj
+                else str(payload.get("markdown") or "")
+            ),
             errors=list(payload.get("errors") or []),
             trace=list(payload.get("trace") or []),
         )

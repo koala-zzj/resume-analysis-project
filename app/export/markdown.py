@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from ..schemas import FinalReport
+from datetime import timedelta, timezone
 
-STATUS_LABEL = {
-    "completed": "已完成",
-    "needs_attention": "已交付（仍有未解决问题）",
-    "awaiting_approval": "等待人工确认",
-    "failed": "执行失败",
-}
+from ..labels import (
+    STATUS_LABELS,
+    category_label,
+    humanize,
+    question_type_label,
+    severity_label,
+    verdict_label,
+)
+from ..schemas import FinalReport
 
 
 def _cell(value: object) -> str:
@@ -33,11 +36,12 @@ def _bar(score: int, width: int = 20) -> str:
 def report_to_markdown(report: FinalReport) -> str:
     lines: list[str] = []
     title = report.job_title or "目标岗位"
+    generated = report.generated_at.astimezone(timezone(timedelta(hours=8)))
     lines.append(f"# 求职分析报告 · {title}")
     lines.append("")
     lines.append(
-        f"> 生成时间：{report.generated_at:%Y-%m-%d %H:%M UTC} ｜ "
-        f"运行 ID：`{report.run_id}` ｜ 状态：{STATUS_LABEL.get(report.status, report.status)} ｜ "
+        f"> 生成时间：{generated:%Y-%m-%d %H:%M} 北京时间 ｜ "
+        f"运行编号：`{report.run_id}` ｜ 状态：{STATUS_LABELS.get(report.status, report.status)} ｜ "
         f"返工：{report.revision_count} 次"
     )
     if report.company:
@@ -70,18 +74,18 @@ def report_to_markdown(report: FinalReport) -> str:
         )
         lines.append("")
         if match.matched_skills:
-            lines.append(f"**已匹配技能**：{'、'.join(match.matched_skills)}")
+            lines.append(f"**已匹配技能**：{'、'.join(humanize(item) for item in match.matched_skills)}")
         if match.partial_skills:
-            lines.append(f"**部分匹配**：{'、'.join(match.partial_skills)}")
+            lines.append(f"**部分匹配**：{'、'.join(humanize(item) for item in match.partial_skills)}")
         if match.missing_skills:
-            lines.append(f"**缺失技能**：{'、'.join(match.missing_skills)}")
+            lines.append(f"**缺失技能**：{'、'.join(humanize(item) for item in match.missing_skills)}")
         lines.append("")
         if match.gap_analysis:
-            lines.append(f"**差距分析**：{match.gap_analysis}")
+            lines.append(f"**差距分析**：{humanize(match.gap_analysis)}")
             lines.append("")
         if match.recommendations:
             lines.append("**提升建议**")
-            lines.extend(f"- {item}" for item in match.recommendations)
+            lines.extend(f"- {humanize(item)}" for item in match.recommendations)
             lines.append("")
     else:
         lines.append("_匹配结果缺失。_")
@@ -99,7 +103,7 @@ def report_to_markdown(report: FinalReport) -> str:
             lines.append("")
 
         if optimized.optimized_bullets:
-            lines.append("### Bullet 改写")
+            lines.append("### 经历描述改写")
             lines.append("")
             for index, bullet in enumerate(optimized.optimized_bullets, start=1):
                 lines.append(f"**{index}.** {bullet.optimized}")
@@ -107,9 +111,11 @@ def report_to_markdown(report: FinalReport) -> str:
                     lines.append("")
                     lines.append(f"  - 原始：{bullet.source}")
                 if bullet.rationale:
-                    lines.append(f"  - 理由：{bullet.rationale}")
+                    lines.append(f"  - 理由：{humanize(bullet.rationale)}")
                 if bullet.keywords_used:
-                    lines.append(f"  - 关键词：{'、'.join(bullet.keywords_used)}")
+                    lines.append(
+                        f"  - 关键词：{'、'.join(humanize(item) for item in bullet.keywords_used)}"
+                    )
                 lines.append("")
 
         if optimized.cover_letter:
@@ -119,15 +125,17 @@ def report_to_markdown(report: FinalReport) -> str:
             lines.append("")
 
         if optimized.interview_questions:
-            lines.append("## 三、面试准备（STAR 提纲）")
+            lines.append("## 三、面试准备（回答提纲）")
             lines.append("")
             for index, question in enumerate(optimized.interview_questions, start=1):
                 lines.append(f"### {index}. {question.question}")
                 meta = "｜".join(
                     part
                     for part in (
-                        f"类型：{question.category}" if question.category else "",
-                        f"考察：{question.why_asked}" if question.why_asked else "",
+                        f"类型：{question_type_label(question.category)}"
+                        if question.category
+                        else "",
+                        f"考察：{humanize(question.why_asked)}" if question.why_asked else "",
                     )
                     if part
                 )
@@ -135,12 +143,12 @@ def report_to_markdown(report: FinalReport) -> str:
                     lines.append(f"_{meta}_")
                     lines.append("")
                 star = question.star
-                lines.append(f"- **S 背景**：{star.situation or '—'}")
-                lines.append(f"- **T 任务**：{star.task or '—'}")
-                lines.append(f"- **A 行动**：{star.action or '—'}")
-                lines.append(f"- **R 结果**：{star.result or '—'}")
+                lines.append(f"- **情境**：{star.situation or '—'}")
+                lines.append(f"- **任务**：{star.task or '—'}")
+                lines.append(f"- **行动**：{star.action or '—'}")
+                lines.append(f"- **结果**：{star.result or '—'}")
                 if question.tips:
-                    lines.append(f"- **提示**：{'；'.join(question.tips)}")
+                    lines.append(f"- **提示**：{'；'.join(humanize(tip) for tip in question.tips)}")
                 lines.append("")
     else:
         lines.append("_优化稿缺失。_")
@@ -151,11 +159,10 @@ def report_to_markdown(report: FinalReport) -> str:
     lines.append("")
     if report.review:
         review = report.review
-        verdict = "通过" if review.verdict == "pass" else "需返工"
-        lines.append(f"**结论**：{verdict}（{review.score} 分）")
+        lines.append(f"**结论**：{verdict_label(review.verdict)}（{review.score} 分）")
         lines.append("")
         if review.summary:
-            lines.append(review.summary)
+            lines.append(humanize(review.summary))
             lines.append("")
         if review.issues:
             lines.extend(
@@ -163,10 +170,10 @@ def report_to_markdown(report: FinalReport) -> str:
                     ["级别", "类别", "问题", "建议"],
                     [
                         [
-                            "阻塞" if issue.severity == "blocker" else "提示",
-                            issue.category,
-                            issue.detail,
-                            issue.suggestion,
+                            severity_label(issue.severity),
+                            category_label(issue.category),
+                            humanize(issue.detail),
+                            humanize(issue.suggestion),
                         ]
                         for issue in review.issues
                     ],
