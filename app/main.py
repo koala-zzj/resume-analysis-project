@@ -12,9 +12,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse
 
 from . import __version__
+from .api.docs_page import render_docs_html
 from .api.routes import router
 from .config import Settings
 
@@ -38,9 +39,11 @@ def create_app(service=None) -> FastAPI:
         title=settings.app_name,
         version=__version__,
         description=(
-            "LangGraph 多智能体求职助手：JD 解析、简历抽取、匹配评分、"
+            "LangGraph 多智能体求职助手：岗位描述解析、简历抽取、匹配评分、"
             "简历改写、质检返工。"
         ),
+        docs_url=None,
+        redoc_url=None,
         lifespan=lifespan,
     )
 
@@ -58,11 +61,15 @@ def create_app(service=None) -> FastAPI:
     app.include_router(router, prefix=settings.api_prefix)
 
     @app.get("/", include_in_schema=False)
-    def root() -> RedirectResponse:
-        """Opening the bare host in a browser should land on the API docs."""
-        return RedirectResponse(url="/docs")
+    def root() -> HTMLResponse:
+        """Chinese console: status, analyze form and endpoint reference."""
+        return HTMLResponse(render_docs_html(settings))
 
-    @app.get("/health", tags=["meta"])
+    @app.get("/docs", include_in_schema=False)
+    def docs() -> HTMLResponse:
+        return HTMLResponse(render_docs_html(settings))
+
+    @app.get("/health", tags=["服务"], summary="健康检查")
     def health() -> dict:
         return {
             "status": "ok",

@@ -5,7 +5,7 @@
 ## 当前状态
 
 - 项目位置：`C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant`
-- 代码已完成并通过 **35 个离线测试**
+- 代码已完成并通过 **36 个离线测试**
 - 离线端到端演示已验证：匹配度 74/100、返工 1 轮、PDF 正常
 - **真实模型闭环已打通**：DeepSeek 余额 ¥10，最近一次真实分析 `run_cb111ded3d57` 返回 67/100、返工 1 轮、质检通过、5 页 PDF
 - API 服务运行在 http://127.0.0.1:8000（真实模式，`offline=false`）
@@ -25,7 +25,8 @@
 
 其他已完成项：
 
-- 根路径 `/` 307 跳转到 `/docs`
+- 根路径 `/` 直接打开中文控制台，`/docs` 同页；不再跳转 Swagger
+- 中文控制台内置“快速分析”表单，可直接上传简历、填 JD、下载 PDF
 - 失败任务不会卡在人工确认，自动 finalize
 - `.env` 支持 UTF-8 / GBK 编码（记事本保存也能读）
 - `scripts/set_key.py`：隐藏输入写入 key

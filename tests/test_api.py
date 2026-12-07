@@ -52,3 +52,16 @@ def test_validation_errors(service, sample_jd_text):
 
         no_jd = client.post("/api/v1/analyze", data={"resume_text": "Python 后端"})
         assert no_jd.status_code == 422
+
+
+def test_console_page_is_chinese(service):
+    app = create_app(service)
+    with TestClient(app) as client:
+        for path in ("/", "/docs"):
+            response = client.get(path)
+            assert response.status_code == 200
+            assert "text/html" in response.headers["content-type"]
+            assert "求职分析接口" in response.text
+            assert "快速分析" in response.text
+            assert "/api/v1/analyze" in response.text
+            assert "Swagger" not in response.text

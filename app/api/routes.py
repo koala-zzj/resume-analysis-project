@@ -58,11 +58,16 @@ def get_service(request: Request) -> JobAssistantService:
 # --------------------------------------------------------------------------- #
 # Analysis
 # --------------------------------------------------------------------------- #
-@router.post("/analyze", response_model=AnalyzeResponse, tags=["analysis"])
+@router.post(
+    "/analyze",
+    response_model=AnalyzeResponse,
+    tags=["分析"],
+    summary="提交岗位描述与简历并运行分析",
+)
 async def analyze(
     request: Request,
-    jd_text: str = Form(default="", description="JD 原文"),
-    jd_url: str = Form(default="", description="JD 网页链接，二选一"),
+    jd_text: str = Form(default="", description="岗位描述原文"),
+    jd_url: str = Form(default="", description="岗位描述网页链接，与原文二选一"),
     resume_text: str = Form(default="", description="简历文本，二选一"),
     resume_file: UploadFile | None = File(default=None, description="简历 PDF 或 txt/md"),
 ) -> AnalyzeResponse:
@@ -110,7 +115,7 @@ async def analyze(
 # --------------------------------------------------------------------------- #
 # History
 # --------------------------------------------------------------------------- #
-@router.get("/runs", response_model=list[RunSummary], tags=["history"])
+@router.get("/runs", response_model=list[RunSummary], tags=["历史"], summary="查看历史运行")
 def list_runs(
     request: Request,
     limit: int = Query(default=20, ge=1, le=100),
@@ -129,7 +134,7 @@ def list_runs(
     ]
 
 
-@router.get("/runs/{run_id}", tags=["history"])
+@router.get("/runs/{run_id}", tags=["历史"], summary="查看单次运行详情")
 def get_run(request: Request, run_id: str) -> dict:
     service = get_service(request)
     record = service.get_run(run_id)
@@ -138,7 +143,12 @@ def get_run(request: Request, run_id: str) -> dict:
     return record
 
 
-@router.post("/runs/{run_id}/approve", response_model=AnalyzeResponse, tags=["analysis"])
+@router.post(
+    "/runs/{run_id}/approve",
+    response_model=AnalyzeResponse,
+    tags=["分析"],
+    summary="人工确认后继续执行",
+)
 async def approve_run(request: Request, run_id: str) -> AnalyzeResponse:
     service = get_service(request)
     try:
@@ -153,7 +163,7 @@ async def approve_run(request: Request, run_id: str) -> AnalyzeResponse:
 # --------------------------------------------------------------------------- #
 # Export
 # --------------------------------------------------------------------------- #
-@router.get("/runs/{run_id}/markdown", tags=["export"])
+@router.get("/runs/{run_id}/markdown", tags=["导出"], summary="查看 Markdown 报告")
 def export_markdown(request: Request, run_id: str) -> Response:
     service = get_service(request)
     try:
@@ -169,11 +179,11 @@ def export_markdown(request: Request, run_id: str) -> Response:
     )
 
 
-@router.get("/runs/{run_id}/export", tags=["export"])
+@router.get("/runs/{run_id}/export", tags=["导出"], summary="导出报告（Markdown 或 PDF）")
 def export_report(
     request: Request,
     run_id: str,
-    fmt: Literal["md", "pdf"] = Query(default="md"),
+    fmt: Literal["md", "pdf"] = Query(default="md", description="导出格式：md 或 pdf"),
 ) -> Response:
     service = get_service(request)
     try:
