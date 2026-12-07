@@ -1,14 +1,24 @@
 # 项目进度快照
 
-更新时间：2026-12-07 11:40（UTC+8）
+更新时间：2026-12-07 12:46（UTC+8）
 
 ## 当前状态
 
 - 项目位置：`C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant`
 - 代码已完成并通过 **41 个离线测试**
 - 离线端到端演示已验证：匹配度 74/100、返工 1 轮、PDF 正常
-- **真实模型闭环已打通**：DeepSeek 余额 ¥10，最近一次真实分析 `run_cb111ded3d57` 返回 67/100、返工 1 轮、质检通过、5 页 PDF
-- API 服务运行在 http://127.0.0.1:8000（真实模式，`offline=false`）
+- **真实模型闭环已打通**：DeepSeek 余额可用，真实分析 `run_cb111ded3d57` 返回 67/100、返工 1 轮、质检通过、5 页 PDF
+- 开源资产和邀请码/配额已完成，**公网 URL 尚未部署**（等待 GitHub/Render 或 VPS 账号）
+
+## 运行中的本地服务
+
+| 地址 | 模式 | 访问控制 | 数据 |
+| --- | --- | --- | --- |
+| http://127.0.0.1:8000 | 真实模型 | 当前无访问码，仅限本机 | `data/runs.sqlite3` |
+| http://127.0.0.1:8001 | 离线 + 邀请码 | `demo-code-123` / `demo-code-456`，每码每天 2 次 | `data/demo_auth.sqlite3` |
+| http://127.0.0.1:8002 | 离线公开演示 | 无访问码，每 IP 每小时 20 次 | `data/demo.sqlite3` |
+
+8000 在设置 `ACCESS_CODES` 之前**不要映射到公网**。
 
 ## 已完成
 
@@ -31,6 +41,8 @@
 - 已加 MIT LICENSE、SECURITY、Dockerfile、Render Blueprint、GitHub Actions CI
 - 真实分析支持邀请码 `ACCESS_CODES` + 每日 `DAILY_QUOTA`，运行按访问码隔离
 - 离线公开演示支持 `DEMO_RATE_LIMIT` 每 IP 限流，默认无密钥
+- 中文控制台带访问码输入框、剩余额度显示、带鉴权的 PDF/Markdown 下载
+- SQLite 自动迁移 `owner` 字段，旧数据库无需重建
 - 失败任务不会卡在人工确认，自动 finalize
 - `.env` 支持 UTF-8 / GBK 编码（记事本保存也能读）
 - `scripts/set_key.py`：隐藏输入写入 key
@@ -87,11 +99,28 @@ cd C:\Users\35525\Documents\deepseek-harness\default-workspace\job-assistant
 {"status":"ok","offline":false,"llm_configured":true,...}
 ```
 
+## 公网部署（下一步）
+
+已准备 `Dockerfile`、`docker-compose.demo.yml`、`render.yaml`、`.github/workflows/ci.yml`。
+
+推荐流程：
+
+1. GitHub 新建空仓库，`git remote add origin ...` 后 `git push -u origin main`；
+2. Render → New → Blueprint → 选择仓库，按 `render.yaml` 创建离线演示；
+3. 真实分析另建服务，配置 `OFFLINE=false`、`LLM_API_KEY`、`ACCESS_CODES`、`DAILY_QUOTA`、`CORS_ORIGINS`。
+
+本地容器方式：
+
+```powershell
+docker compose -f docker-compose.demo.yml up --build
+# http://127.0.0.1:8080
+```
+
 ## 版本管理
 
-已在项目内初始化 Git 仓库，检查点用 `git log --oneline` 查看。
+最新检查点：`8788887 feat: open-source deploy assets and invite-code access control`
 
-`.env`、`.venv/`、`exports/`、SQLite 数据库均在 `.gitignore` 中，密钥不会进入提交。
+`.env`、`.venv/`、`exports/`、`data/*.sqlite3` 均在 `.gitignore` 中，密钥不会进入提交。
 
 ```powershell
 git log --oneline
@@ -100,6 +129,7 @@ git status --short
 
 ## 已知限制
 
+- 公网演示站尚未部署：需要 GitHub/Render 或 VPS 账号；本地 8002 只监听 127.0.0.1
 - 真实分析单次约 45-60 秒，会消耗 DeepSeek 额度（每次约 5 次结构化调用）
 - 质检仍会有少量噪声：可能出现“一致，无矛盾”这类非问题告警，以及弱动词/无量化提示
 - Streamlit UI 依赖未安装（`pip install -e ".[ui]"` 后可用）
