@@ -17,10 +17,41 @@ from pydantic import BaseModel, Field
 from ..config import Settings
 from ..llm import LLMError
 from ..service import AnalyzeRequest, JobAssistantService
+from ..tools.docx import DocxExtractionError, extract_docx_text
 from ..tools.pdf import PDFExtractionError
 from ..tools.web import FetchError
 
 router = APIRouter()
+
+_IMAGE_MAGIC = (
+    b"\x89PNG\r\n\x1a\n",
+    b"\xff\xd8\xff",
+    b"GIF87a",
+    b"GIF89a",
+    b"BM",
+)
+_OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+
+def _decode_resume_text(data: bytes) -> str:
+    """Decode txt/md uploads; reject binary blobs that are not text."""
+    for encoding in ("utf-8-sig", "gb18030"):
+        try:
+            text = data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+        sample = text[:4096]
+        if "\x00" in sample:
+            continue
+        controls = sum(
+            1 for char in sample if ord(char) < 32 and char not in "\n\r\t"
+        )
+        if controls <= max(2, len(sample) // 100):
+            return text
+    raise ValueError(
+        "无法识别简历文件：本接口支持 PDF、Word（.docx）、txt、md；"
+        "图片或旧版 .doc 请先转换，或直接粘贴简历文本"
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -84,11 +115,26 @@ async def analyze(
             if len(data) > service.settings.max_pdf_bytes:
                 raise HTTPException(status_code=413, detail="PDF 超过大小限制")
             pdf_bytes = data
+        elif data.startswith(b"PK\x03\x04"):
+            try:
+                text_from_file = extract_docx_text(data)
+            except DocxExtractionError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        elif data.startswith(_OLE_MAGIC):
+            raise HTTPException(
+                status_code=400,
+                detail="旧版 .doc 不支持，请另存为 .docx 或 PDF",
+            )
+        elif data.startswith(_IMAGE_MAGIC):
+            raise HTTPException(
+                status_code=400,
+                detail="不支持图片简历，请上传 PDF、Word（.docx）或直接粘贴文本",
+            )
         else:
             try:
-                text_from_file = data.decode("utf-8")
-            except UnicodeDecodeError:
-                text_from_file = data.decode("gb18030", errors="ignore")
+                text_from_file = _decode_resume_text(data)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if not (resume_text.strip() or text_from_file.strip() or pdf_bytes):
         raise HTTPException(status_code=400, detail="请上传简历 PDF 或粘贴简历文本")

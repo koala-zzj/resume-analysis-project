@@ -128,7 +128,7 @@ _TEMPLATE = """<!doctype html>
         </label>
         <div class="split">
           <label>简历文件
-            <input name="resume_file" type="file" accept=".pdf,.txt,.md">
+            <input name="resume_file" type="file" accept=".pdf,.docx,.txt,.md">
           </label>
           <label>或粘贴简历文本
             <textarea name="resume_text" rows="5" placeholder="也可以直接粘贴简历文字…"></textarea>
@@ -136,7 +136,7 @@ _TEMPLATE = """<!doctype html>
         </div>
         <div class="actions">
           <button id="submit-btn" type="submit">开始分析</button>
-          <span class="hint">简历文件不超过 {{MAX_MB}} MB；真实模型通常需要 30–60 秒。</span>
+          <span class="hint">支持 PDF、Word（.docx）、txt、md；文件不超过 {{MAX_MB}} MB。</span>
         </div>
       </form>
     </section>

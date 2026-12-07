@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .config import PROJECT_ROOT, Settings
 from .service import AnalyzeRequest, JobAssistantService
+from .tools.docx import extract_docx_text
 
 
 def _read_text(path: Path) -> str:
@@ -88,6 +89,8 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
         resume_text = ""
         if resume_path.suffix.lower() == ".pdf":
             pdf_bytes = resume_path.read_bytes()
+        elif resume_path.suffix.lower() == ".docx":
+            resume_text = extract_docx_text(resume_path.read_bytes())
         else:
             resume_text = _read_text(resume_path)
 
@@ -157,7 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
     analyze = sub.add_parser("analyze", help="分析一份简历与 JD")
     analyze.add_argument("--jd", help="JD 文本文件路径")
     analyze.add_argument("--jd-url", help="JD 网页链接（与 --jd 二选一）")
-    analyze.add_argument("--resume", required=True, help="简历 PDF / txt / md 路径")
+    analyze.add_argument("--resume", required=True, help="简历 PDF / docx / txt / md 路径")
     analyze.add_argument("--out", help="导出目录，默认 exports/")
     analyze.add_argument("--offline", action="store_true", help="使用固定响应，不调用 LLM")
     analyze.add_argument("--max-revisions", type=int, help="最大返工轮数，默认 2")

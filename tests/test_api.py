@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import io
+
+from docx import Document
 from fastapi.testclient import TestClient
 
 from app.main import create_app
@@ -65,3 +68,39 @@ def test_console_page_is_chinese(service):
             assert "快速分析" in response.text
             assert "/api/v1/analyze" in response.text
             assert "Swagger" not in response.text
+
+
+def test_docx_resume_is_accepted(service, sample_jd_text):
+    document = Document()
+    document.add_paragraph("张明")
+    document.add_paragraph("技能：Python、FastAPI、PostgreSQL、Redis")
+    buffer = io.BytesIO()
+    document.save(buffer)
+
+    app = create_app(service)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            data={"jd_text": sample_jd_text},
+            files={
+                "resume_file": (
+                    "resume.docx",
+                    buffer.getvalue(),
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
+            },
+        )
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "completed"
+
+
+def test_image_resume_is_rejected(service, sample_jd_text):
+    app = create_app(service)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/analyze",
+            data={"jd_text": sample_jd_text},
+            files={"resume_file": ("resume.png", b"\x89PNG\r\n\x1a\n" + b"0" * 120, "image/png")},
+        )
+    assert response.status_code == 400
+    assert "图片" in response.json()["detail"]

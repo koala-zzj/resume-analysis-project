@@ -81,7 +81,7 @@ job-assistant/
 │   ├── tools/web.py             # JD 网页抓取（含 SSRF 防护）
 │   ├── storage/sqlite.py        # 运行历史
 │   └── export/                  # Markdown / ReportLab PDF
-├── tests/                       # 36 个离线测试，无需 API key
+├── tests/                       # 38 个离线测试，无需 API key
 ├── samples/                     # 示例 JD / 简历
 ├── scripts/                     # 生成示例 PDF、批量评测
 ├── streamlit_app.py             # 可选 Web UI
@@ -119,7 +119,7 @@ copy .env.example .env
   --resume samples\sample_resume.md
 ```
 
-也可以 `--jd-url https://...` 抓取网页 JD；`--resume` 支持 `.pdf`。
+也可以 `--jd-url https://...` 抓取网页 JD；`--resume` 支持 `.pdf`、`.docx`、`.txt`、`.md`。
 
 ### 3.3 启动 API
 
@@ -139,7 +139,7 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/analyze `
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/v1/analyze` | multipart：`jd_text` / `jd_url` / `resume_text` / `resume_file` |
+| POST | `/api/v1/analyze` | multipart：`jd_text` / `jd_url` / `resume_text` / `resume_file`（PDF、docx、txt、md） |
 | GET | `/api/v1/runs` | 历史列表 |
 | GET | `/api/v1/runs/{id}` | 单次运行详情（含 trace） |
 | POST | `/api/v1/runs/{id}/approve` | 人工确认后继续（HITL） |
@@ -287,5 +287,5 @@ LLM 只给四个子分（40/30/20/10），总分在 `MatchResult` 的 validator 
 > - 用 Pydantic 约束各 Agent 结构化输出，设计 JSON Mode + 校验修复循环，兼容 DeepSeek/通义等 OpenAI 协议网关
 > - 质检采用规则引擎 + LLM 混合：数字白名单拦截编造指标，关键词覆盖检查拦截证据遗漏，返工率与匹配准确率可量化
 > - 工程化：FastAPI + SQLite 运行历史、ReportLab 中文 PDF 导出、SSRF 防护的 JD 抓取、Human-in-the-loop 确认节点、离线固定响应测试
-> - 36 个无需 API key 的测试覆盖路由、规则、图执行、LLM 客户端、API 与导出
+> - 38 个无需 API key 的测试覆盖路由、规则、图执行、LLM 客户端、API 与导出
 > - 技术栈：Python、LangGraph、Pydantic、FastAPI、SQLite、ReportLab、DeepSeek API
