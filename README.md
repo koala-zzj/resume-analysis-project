@@ -300,6 +300,8 @@ LLM 只给四个子分（40/30/20/10），总分在 `MatchResult` 的 validator 
 
 代码以 MIT 协议开源，见 [LICENSE](LICENSE) 与 [SECURITY.md](SECURITY.md)。
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/koala-zzj/resume-analysis-project)
+
 ### 11.1 公开演示（OFFLINE=true，无密钥）
 
 本地一条命令：
