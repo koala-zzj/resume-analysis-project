@@ -16,7 +16,11 @@ WORKDIR /app
 
 COPY pyproject.toml README.md ./
 COPY app ./app
-RUN pip install --no-cache-dir .
+
+# Aliyun ECS can override with:
+#   --build-arg PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ARG PIP_INDEX_URL=https://pypi.org/simple
+RUN pip install --no-cache-dir --index-url "${PIP_INDEX_URL}" .
 
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p /app/data /app/exports \
