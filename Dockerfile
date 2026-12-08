@@ -7,10 +7,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OFFLINE=true \
     PORT=8000
 
-# Noto CJK keeps PDF rendering consistent in the container.
-RUN apt-get update \
+# Noto CJK keeps PDF rendering consistent; if apt is unreachable the built-in
+# ReportLab CID font is still a usable fallback.
+RUN (apt-get update \
     && apt-get install -y --no-install-recommends fonts-noto-cjk \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/*) || true
 
 WORKDIR /app
 
