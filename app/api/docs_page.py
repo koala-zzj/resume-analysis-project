@@ -42,6 +42,10 @@ _TEMPLATE = """<!doctype html>
     padding: 4px 10px; border-radius: 999px; font-size: 12.5px;
   }
   main { padding: 24px 0 40px; }
+  .notice {
+    background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412;
+    padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 13.5px;
+  }
   .auth-card { margin-bottom: 18px; }
   .auth-row { display: flex; gap: 10px; }
   .auth-row input { flex: 1; margin-top: 0; }
@@ -120,6 +124,10 @@ _TEMPLATE = """<!doctype html>
 </header>
 
 <main class="wrap">
+  <div class="notice" id="demo-note" hidden>
+    当前为离线演示站：使用内置示例数据，请勿上传真实简历；演示结果不代表真实评估。
+  </div>
+
   <section class="card auth-card" id="auth-card" hidden>
     <h2>访问码</h2>
     <p class="muted">真实分析需要邀请码；每个访问码每天有额度。</p>
@@ -266,6 +274,7 @@ _TEMPLATE = """<!doctype html>
       const response = await fetch("/health");
       const health = await response.json();
       $("pill-mode").textContent = "模式：" + (health.offline ? "离线演示" : "真实模型");
+      $("demo-note").hidden = !health.offline;
       $("pill-llm").textContent = "模型：" + (health.llm_configured ? "已配置" : "未配置");
       $("pill-hitl").textContent = "人工确认：" + (health.human_in_the_loop ? "开启" : "关闭");
       $("pill-rev").textContent = "最多返工：" + health.max_revisions + " 轮";

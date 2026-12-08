@@ -16,3 +16,4 @@ pytest-of-*/
 build/
 dist/
 .chrome-tmp*/
+.tools/

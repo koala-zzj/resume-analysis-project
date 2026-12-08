@@ -313,6 +313,15 @@ docker compose -f docker-compose.demo.yml up --build
 `OFFLINE=true`、`DEMO_RATE_LIMIT`，**不要配置 LLM_API_KEY**。Render 免费实例没有持久磁盘，
 运行历史会在重启后丢失；演示数据本身就是示例，可以接受。
 
+没有云账号时，可以用临时隧道快速演示（域名会轮换，进程停止即失效）：
+
+```powershell
+.\.venv\Scripts\python -m app.cli serve --port 8002
+ssh -T -R 80:localhost:8002 nokey@localhost.run
+```
+
+终端会输出一个 `https://*.lhr.life` 地址。仅适合临时演示，不要用它承载真实简历或真实模型。
+
 ### 11.2 真实分析（邀请码 + 每日配额）
 
 ```ini

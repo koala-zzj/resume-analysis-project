@@ -129,7 +129,9 @@ class Settings:
 
     @property
     def has_llm_credentials(self) -> bool:
-        return bool(self.llm_api_key)
+        # Offline mode never calls a provider, so do not advertise a key that
+        # the public demo does not use.
+        return bool(self.llm_api_key) and not self.offline
 
     @property
     def require_access_code(self) -> bool:
