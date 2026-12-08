@@ -9,17 +9,17 @@
 - 离线端到端演示已验证：匹配度 74/100、返工 1 轮、PDF 正常
 - **真实模型闭环已打通**：DeepSeek 余额可用，真实分析 `run_cb111ded3d57` 返回 67/100、返工 1 轮、质检通过、5 页 PDF
 - **GitHub 仓库已推送**：https://github.com/koala-zzj/resume-analysis-project
-- **临时公网演示已上线**：https://b285928276fa75.app.lhr.life
+- **临时公网演示**：localhost.run 隧道（域名会轮换，以 SSH 输出为准；当前示例
+  https://a0d3bd46d56615.app.lhr.life）
   - 离线模式、无密钥、无访问码、每 IP 每小时 20 次
-  - 通过 `ssh -R` + localhost.run 免费隧道，**域名会不定期轮换**，隧道进程停止即失效
-  - 最新地址以 SSH 终端输出为准
+  - 隧道进程停止即失效；Render 在当前网络不可达，持久部署建议 Zeabur/Railway
 - 持久公网部署仍待 GitHub/Render 或 VPS 账号（配置已就绪）
 
 ## 运行中的服务
 
 | 地址 | 模式 | 访问控制 | 数据 |
 | --- | --- | --- | --- |
-| https://b285928276fa75.app.lhr.life（会轮换） | 公网 + 离线 | 无访问码，20 次/IP/小时 | 本机 `data/demo.sqlite3` |
+| https://a0d3bd46d56615.app.lhr.life（会轮换，以 SSH 输出为准） | 公网 + 离线 | 无访问码，20 次/IP/小时 | 本机 `data/demo.sqlite3` |
 | http://127.0.0.1:8000 | 真实模型 | 当前无访问码，仅限本机 | `data/runs.sqlite3` |
 | http://127.0.0.1:8001 | 离线 + 邀请码 | `demo-code-123` / `demo-code-456`，每码每天 2 次 | `data/demo_auth.sqlite3` |
 | http://127.0.0.1:8002 | 离线演示（隧道源站） | 无访问码，20 次/IP/小时 | `data/demo.sqlite3` |

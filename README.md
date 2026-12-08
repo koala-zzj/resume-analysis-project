@@ -324,6 +324,14 @@ ssh -T -R 80:localhost:8002 nokey@localhost.run
 
 终端会输出一个 `https://*.lhr.life` 地址。仅适合临时演示，不要用它承载真实简历或真实模型。
 
+如果 `render.com` 在当前网络不可达，可以改用 Zeabur 或 Railway（两者都能直接识别 Dockerfile）：
+
+- Zeabur：GitHub 登录 → 新建项目 → Deploy from GitHub → 选仓库 → 变量
+  `OFFLINE=true`、`DEMO_RATE_LIMIT=20`；
+- Railway：New Project → Deploy from GitHub repo → 变量同上 → Generate Domain。
+
+都不需要配置 `LLM_API_KEY`，部署的是纯离线演示。
+
 ### 11.2 真实分析（邀请码 + 每日配额）
 
 ```ini
