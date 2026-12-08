@@ -115,8 +115,8 @@ _TEMPLATE = """<!doctype html>
     <h1>求职分析接口</h1>
     <p class="sub">上传简历、粘贴岗位描述，一次生成匹配评分、简历改写、面试提纲和质检报告。所有报告均为中文，可导出 Markdown 或 PDF。</p>
     <div class="pills">
-      <span class="pill" id="pill-mode">服务状态：读取中…</span>
-      <span class="pill" id="pill-llm">模型：—</span>
+      <span class="pill" id="pill-mode">模式：{{MODE_LABEL}}</span>
+      <span class="pill" id="pill-llm">模型：{{LLM_LABEL}}</span>
       <span class="pill" id="pill-hitl">人工确认：—</span>
       <span class="pill" id="pill-rev">最多返工：—</span>
     </div>
@@ -124,7 +124,7 @@ _TEMPLATE = """<!doctype html>
 </header>
 
 <main class="wrap">
-  <div class="notice" id="demo-note" hidden>
+  <div class="notice" id="demo-note"{{DEMO_ATTR}}>
     当前为离线演示站：使用内置示例数据，请勿上传真实简历；演示结果不代表真实评估。
   </div>
 
@@ -427,4 +427,10 @@ def render_docs_html(settings: Settings) -> str:
         _TEMPLATE.replace("{{APP_NAME}}", escape(settings.app_name))
         .replace("{{API_PREFIX}}", prefix)
         .replace("{{MAX_MB}}", str(max_mb))
+        .replace("{{DEMO_ATTR}}", "" if settings.offline else " hidden")
+        .replace("{{MODE_LABEL}}", "离线演示" if settings.offline else "读取中…")
+        .replace(
+            "{{LLM_LABEL}}",
+            "未配置" if settings.offline else "读取中…",
+        )
     )
