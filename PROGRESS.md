@@ -8,6 +8,7 @@
 - 代码已完成并通过 **41 个离线测试**
 - 离线端到端演示已验证：匹配度 74/100、返工 1 轮、PDF 正常
 - **真实模型闭环已打通**：DeepSeek 余额可用，真实分析 `run_cb111ded3d57` 返回 67/100、返工 1 轮、质检通过、5 页 PDF
+- **GitHub 仓库已推送**：https://github.com/koala-zzj/resume-analysis-project
 - **临时公网演示已上线**：https://b285928276fa75.app.lhr.life
   - 离线模式、无密钥、无访问码、每 IP 每小时 20 次
   - 通过 `ssh -R` + localhost.run 免费隧道，**域名会不定期轮换**，隧道进程停止即失效
